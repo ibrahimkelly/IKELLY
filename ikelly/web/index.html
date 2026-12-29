@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>KellyLM — a tiny LLM built from scratch</title>
+<title>IKELLY — a tiny LLM built from scratch</title>
 <style>
   :root {
     --bg: #070a12;
@@ -222,7 +222,7 @@
     <div class="brand">
       <div class="logo" aria-hidden="true">K</div>
       <div class="brand-text">
-        <div class="brand-name">KellyLM</div>
+        <div class="brand-name">IKELLY</div>
         <div class="brand-sub">built from scratch in PyTorch</div>
       </div>
     </div>
@@ -242,7 +242,7 @@
   <main id="main">
     <section class="empty" id="empty">
       <div class="logo big" aria-hidden="true">K</div>
-      <h1>Hi, I'm <span>KellyLM</span>.</h1>
+      <h1>Hi, I'm <span>IKELLY</span>.</h1>
       <p>A tiny language model written from scratch in PyTorch and trained on this Mac. Ask me something, or try a prompt below.</p>
       <div class="chips" id="chips">
         <button class="chip" type="button">Hello!</button>
@@ -259,14 +259,14 @@
   <div class="composer-wrap">
     <div class="composer-inner">
       <form class="composer" id="composer" autocomplete="off">
-        <textarea id="input" rows="1" placeholder="Message KellyLM…" aria-label="Message KellyLM"></textarea>
+        <textarea id="input" rows="1" placeholder="Message IKELLY…" aria-label="Message IKELLY"></textarea>
         <button class="send-btn" id="send" type="submit" aria-label="Send message">
           <svg class="icon-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
           <svg class="icon-stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>
         </button>
       </form>
       <div class="hint">
-        <span id="hintModel">KellyLM is a tiny language model — it can be confidently wrong.</span>
+        <span id="hintModel">IKELLY is a tiny language model — it can be confidently wrong.</span>
         <span><kbd>Enter</kbd> send · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line</span>
       </div>
     </div>
@@ -305,7 +305,7 @@
       wrap.appendChild(avatar);
     }
     const col = document.createElement("div"); col.className = "msg-col";
-    const who = document.createElement("div"); who.className = "who"; who.textContent = role === "user" ? "You" : "KellyLM";
+    const who = document.createElement("div"); who.className = "who"; who.textContent = role === "user" ? "You" : "IKELLY";
     const bubble = document.createElement("div"); bubble.className = "bubble";
     const text = document.createElement("span"); text.className = "text";
     bubble.appendChild(text);
@@ -347,7 +347,7 @@
     const m = buildMessage("assistant");
     m.wrap.classList.add("streaming");
     m.bubble.classList.add("typing");
-    m.bubble.innerHTML = '<span class="dots" aria-label="KellyLM is typing"><i></i><i></i><i></i></span>';
+    m.bubble.innerHTML = '<span class="dots" aria-label="IKELLY is typing"><i></i><i></i><i></i></span>';
     els.chat.appendChild(m.wrap);
     scrollToBottom();
 
@@ -494,7 +494,7 @@
     state.info = info;
     els.metaPill.textContent = `${fmtParams(info.parameters)} params · ${info.n_layers} layers · ${info.context_length} ctx · ${String(info.device).toUpperCase()}`;
     els.metaPill.title = `Checkpoint: ${info.checkpoint}`;
-    $("hintModel").textContent = `KellyLM is a ${fmtParams(info.parameters)}-parameter model — it can be confidently wrong.`;
+    $("hintModel").textContent = `IKELLY is a ${fmtParams(info.parameters)}-parameter model — it can be confidently wrong.`;
   }).catch(() => { els.metaPill.textContent = "model offline"; });
 
   els.input.focus();

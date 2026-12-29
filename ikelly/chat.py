@@ -1,4 +1,4 @@
-"""Chat generation and an interactive terminal REPL for a chat-tuned KellyLM."""
+"""Chat generation and an interactive terminal REPL for a chat-tuned IKELLY."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import torch
 from .chat_template import DEFAULT_SYSTEM_PROMPT, build_prompt_ids, render_chat
 from .checkpoint import load_checkpoint, model_device
 from .generate import generate
-from .model import KellyLM
+from .model import IKELLY
 from .tokenizer import BPETokenizer
 
 
@@ -23,7 +23,7 @@ def chat_stop_ids(tokenizer: BPETokenizer, extra: Iterable[int] = ()) -> set[int
 
 @torch.no_grad()
 def generate_reply(
-    model: KellyLM,
+    model: IKELLY,
     tokenizer: BPETokenizer,
     messages: list[dict],
     *,
@@ -67,7 +67,7 @@ class ChatSession:
 
     def __init__(
         self,
-        model: KellyLM,
+        model: IKELLY,
         tokenizer: BPETokenizer,
         *,
         system: str | None = DEFAULT_SYSTEM_PROMPT,
@@ -149,7 +149,7 @@ def run_chat_repl(
     )
     interactive = __import__("sys").stdin.isatty()
 
-    print(f"KellyLM chat  ({Path(checkpoint).name}, {model.num_parameters():,} params, device={model_device(model)})")
+    print(f"IKELLY chat  ({Path(checkpoint).name}, {model.num_parameters():,} params, device={model_device(model)})")
     print("Type /help for commands, /quit to exit.\n")
 
     while True:
@@ -196,7 +196,7 @@ def run_chat_repl(
                 print(f"  {m['role']:>9}: {m['content']}")
             continue
 
-        print("KellyLM > ", end="", flush=True)
+        print("IKELLY > ", end="", flush=True)
         collected: list[int] = []
         text = session.reply(user, on_token=_stream_to_stdout(tokenizer, collected))
         print("\n")

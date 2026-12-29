@@ -123,7 +123,7 @@ wheels = [
 ]
 
 [[package]]
-name = "kellylm"
+name = "ikelly"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

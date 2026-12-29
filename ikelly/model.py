@@ -1,4 +1,4 @@
-"""The KellyLM transformer: a compact Llama-style decoder-only language model."""
+"""The IKELLY transformer: a compact Llama-style decoder-only language model."""
 
 from __future__ import annotations
 
@@ -146,7 +146,7 @@ class Block(nn.Module):
         return x, present
 
 
-class KellyLM(nn.Module):
+class IKELLY(nn.Module):
     """Decoder-only language model.
 
     forward(idx, past_kv=None, use_cache=False) -> (logits, present_kv)

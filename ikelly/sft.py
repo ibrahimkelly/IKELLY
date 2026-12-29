@@ -1,4 +1,4 @@
-"""Supervised fine-tuning (chat / instruction tuning) for KellyLM."""
+"""Supervised fine-tuning (chat / instruction tuning) for IKELLY."""
 
 from __future__ import annotations
 
@@ -27,9 +27,9 @@ SAMPLE_PROMPTS = [
 
 @dataclass
 class SFTConfig:
-    base_checkpoint: str = "checkpoints/kellylm-micro/best.pt"
+    base_checkpoint: str = "checkpoints/ikelly-micro/best.pt"
     data_path: str = "data/chat/chat.jsonl"
-    out_dir: str = "checkpoints/kellylm-chat"
+    out_dir: str = "checkpoints/ikelly-chat"
 
     epochs: float = 4.0
     batch_size: int = 16
@@ -124,7 +124,7 @@ def sft(cfg: SFTConfig) -> dict:
     model, tokenizer, meta = load_checkpoint(cfg.base_checkpoint, device=device)
     pad_id = tokenizer.eot_id
     print(
-        f"KellyLM SFT | base={cfg.base_checkpoint} | params={model.num_parameters():,} | "
+        f"IKELLY SFT | base={cfg.base_checkpoint} | params={model.num_parameters():,} | "
         f"device={device} | max_len={cfg.block_size}\n",
         flush=True,
     )
@@ -154,7 +154,7 @@ def sft(cfg: SFTConfig) -> dict:
 
     def _save(name: str, step: int, val_loss: float | None, best: bool = False) -> None:
         ckpt = {
-            "format": "kellylm-v1",
+            "format": "ikelly-v1",
             "model_config": model.config.to_dict(),
             "model_state": {k: v.detach().cpu() for k, v in model.state_dict().items()},
             "tokenizer": tokenizer.to_dict(),
@@ -182,7 +182,7 @@ def sft(cfg: SFTConfig) -> dict:
                 temperature=0.7, top_p=0.95, max_new_tokens=cfg.sample_tokens,
                 default_system=DEFAULT_SYSTEM_PROMPT, seed=cfg.seed + step,
             )
-            print(f"  user: {prompt}\n  kellylm: {reply.replace(chr(10), ' ')}\n", flush=True)
+            print(f"  user: {prompt}\n  ikelly: {reply.replace(chr(10), ' ')}\n", flush=True)
 
     if val_examples:
         val_loss0 = evaluate_chat(model, val_examples, cfg.eval_batch_size, pad_id, device)

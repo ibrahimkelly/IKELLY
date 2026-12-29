@@ -27,7 +27,7 @@ def download(url: str, out: Path) -> None:
         return
 
     tmp = out.with_suffix(out.suffix + ".part")
-    req = urllib.request.Request(url, headers={"User-Agent": "kellylm-data-script/0.1"})
+    req = urllib.request.Request(url, headers={"User-Agent": "ikelly-data-script/0.1"})
     with urllib.request.urlopen(req, timeout=60) as resp:
         total = int(resp.headers.get("Content-Length") or 0)
         done = 0

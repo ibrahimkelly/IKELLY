@@ -98,7 +98,7 @@ class TokenDataset:
         meta_path = data_dir / META_NAME
         if not meta_path.exists():
             raise FileNotFoundError(
-                f"No tokenized dataset found at {data_dir}. Run `kellylm tokenize ...` first."
+                f"No tokenized dataset found at {data_dir}. Run `ikelly tokenize ...` first."
             )
         self.meta = json.loads(meta_path.read_text())
         dtype_name = self.meta.get("dtype", "uint16")

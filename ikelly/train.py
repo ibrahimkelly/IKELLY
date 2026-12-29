@@ -1,4 +1,4 @@
-"""Pretraining loop for KellyLM (next-token prediction on a tokenized corpus)."""
+"""Pretraining loop for IKELLY (next-token prediction on a tokenized corpus)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from .checkpoint import resolve_device
 from .config import DEFAULT_PRESET, ModelConfig
 from .data import TokenDataset
 from .generate import generate_text
-from .model import KellyLM
+from .model import IKELLY
 from .tokenizer import BPETokenizer
 
 
@@ -23,7 +23,7 @@ class TrainConfig:
     preset: str = DEFAULT_PRESET
     data_dir: str = "data/processed"
     tokenizer_path: str = "data/tokenizer.json"
-    out_dir: str = "checkpoints/kellylm-micro"
+    out_dir: str = "checkpoints/ikelly-micro"
 
     batch_size: int = 32
     block_size: int = 256
@@ -63,7 +63,7 @@ def get_lr(step: int, total_steps: int, base_lr: float, warmup_steps: int, min_l
 
 @torch.no_grad()
 def estimate_loss(
-    model: KellyLM,
+    model: IKELLY,
     dataset: TokenDataset,
     batch_size: int,
     block_size: int,
@@ -86,7 +86,7 @@ def estimate_loss(
 
 
 def build_optimizer(
-    model: KellyLM,
+    model: IKELLY,
     learning_rate: float,
     weight_decay: float,
     beta1: float = 0.9,
@@ -120,7 +120,7 @@ def train(cfg: TrainConfig) -> dict:
         raise ValueError(
             f"Tokenizer vocab_size {tokenizer.vocab_size} exceeds model vocab_size {model_cfg.vocab_size}"
         )
-    model = KellyLM(model_cfg).to(device)
+    model = IKELLY(model_cfg).to(device)
 
     train_ds = TokenDataset(cfg.data_dir, cfg.block_size, split="train")
     val_ds = TokenDataset(cfg.data_dir, cfg.block_size, split="val")
@@ -147,7 +147,7 @@ def train(cfg: TrainConfig) -> dict:
         print(f"Resumed from {cfg.resume} at step {start_step}")
 
     print(
-        f"KellyLM pretraining | preset={cfg.preset} | params={model.num_parameters():,} "
+        f"IKELLY pretraining | preset={cfg.preset} | params={model.num_parameters():,} "
         f"(non-embedding {model.num_parameters(non_embedding=True):,})\n"
         f"  device={device} | vocab={model_cfg.vocab_size} | context={cfg.block_size} | "
         f"batch={cfg.batch_size}x{cfg.block_size} x accum {cfg.grad_accum_steps} "
@@ -159,7 +159,7 @@ def train(cfg: TrainConfig) -> dict:
 
     def _save(name: str, step: int, val_loss: float | None, best: bool = False, with_optimizer: bool = False) -> None:
         ckpt = {
-            "format": "kellylm-v1",
+            "format": "ikelly-v1",
             "model_config": model.config.to_dict(),
             "model_state": {k: v.detach().cpu() for k, v in model.state_dict().items()},
             "tokenizer": tokenizer.to_dict(),

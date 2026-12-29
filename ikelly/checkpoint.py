@@ -1,4 +1,4 @@
-"""Checkpoint helpers: save/load self-contained KellyLM checkpoints.
+"""Checkpoint helpers: save/load self-contained IKELLY checkpoints.
 
 A checkpoint stores the model weights, the model config, the tokenizer and
 training metadata, so a single `.pt` file is all you need to run a model.
@@ -13,10 +13,10 @@ from pathlib import Path
 import torch
 
 from .config import ModelConfig
-from .model import KellyLM
+from .model import IKELLY
 from .tokenizer import BPETokenizer
 
-CHECKPOINT_FORMAT = "kellylm-v1"
+CHECKPOINT_FORMAT = "ikelly-v1"
 
 
 def resolve_device(device: str = "auto") -> str:
@@ -35,7 +35,7 @@ def model_device(model: torch.nn.Module) -> torch.device:
 
 def save_checkpoint(
     path: str | Path,
-    model: KellyLM,
+    model: IKELLY,
     tokenizer: BPETokenizer,
     *,
     step: int | None = None,
@@ -63,7 +63,7 @@ def save_checkpoint(
 
 def load_checkpoint(
     path: str | Path, device: str = "auto"
-) -> tuple[KellyLM, BPETokenizer, dict]:
+) -> tuple[IKELLY, BPETokenizer, dict]:
     """Load a checkpoint. Returns (model in eval mode, tokenizer, metadata)."""
     path = Path(path)
     if not path.exists():
@@ -71,9 +71,9 @@ def load_checkpoint(
     device = resolve_device(device)
     ckpt = torch.load(path, map_location="cpu", weights_only=True)
     if ckpt.get("format") != CHECKPOINT_FORMAT:
-        raise ValueError(f"{path} is not a KellyLM checkpoint (format={ckpt.get('format')!r})")
+        raise ValueError(f"{path} is not a IKELLY checkpoint (format={ckpt.get('format')!r})")
     cfg = ModelConfig.from_dict(ckpt["model_config"])
-    model = KellyLM(cfg)
+    model = IKELLY(cfg)
     model.load_state_dict(ckpt["model_state"])
     model.to(device)
     model.eval()
@@ -90,10 +90,10 @@ def load_checkpoint(
 def find_default_checkpoint(root: str | Path = "checkpoints") -> str | None:
     """Prefer the chat model, then any trained model's best checkpoint."""
     root = Path(root)
-    preferred = root / "kellylm-chat" / "best.pt"
+    preferred = root / "ikelly-chat" / "best.pt"
     if preferred.exists():
         return str(preferred)
-    candidates = sorted(glob.glob(str(root / "kellylm-*" / "best.pt")))
+    candidates = sorted(glob.glob(str(root / "ikelly-*" / "best.pt")))
     if candidates:
         return candidates[-1]
     return None

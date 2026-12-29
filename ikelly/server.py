@@ -1,4 +1,4 @@
-"""Local web UI + HTTP API for KellyLM (Python standard library only).
+"""Local web UI + HTTP API for IKELLY (Python standard library only).
 
 Endpoints:
     GET  /            -> single-page chat UI
@@ -43,7 +43,7 @@ class ChatEngine:
         cfg = self.model.config
         extra = self.meta.get("extra") or {}
         return {
-            "name": "KellyLM",
+            "name": "IKELLY",
             "checkpoint": self.checkpoint,
             "parameters": self.model.num_parameters(),
             "n_layers": cfg.n_layers,
@@ -131,10 +131,10 @@ def _sanitize_messages(raw) -> list[dict] | None:
 
 def make_handler(engine: ChatEngine):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "KellyLM/0.1"
+        server_version = "IKELLY/0.1"
 
         def log_message(self, fmt, *args):  # quieter, single-line request log
-            print(f"[kellylm] {self.address_string()} {fmt % args}", flush=True)
+            print(f"[ikelly] {self.address_string()} {fmt % args}", flush=True)
 
         def _send_json(self, obj: dict, status: int = 200) -> None:
             body = json.dumps(obj).encode("utf-8")
@@ -252,7 +252,7 @@ def run_server(checkpoint: str, host: str = "127.0.0.1", port: int = 8000, devic
     server = create_server(engine, host, port)
     info = engine.info()
     print(
-        f"KellyLM web UI ready: http://{host}:{port}\n"
+        f"IKELLY web UI ready: http://{host}:{port}\n"
         f"  model: {info['checkpoint']} ({info['parameters']:,} params, {info['n_layers']} layers, "
         f"context {info['context_length']}, device {info['device']})\n"
         f"  Press Ctrl+C to stop.",

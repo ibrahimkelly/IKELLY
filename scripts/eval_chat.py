@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Quick accuracy check for a chat-tuned KellyLM checkpoint.
+"""Quick accuracy check for a chat-tuned IKELLY checkpoint.
 
-By default this evaluates on the same held-out 5% split that ``kellylm sft``
+By default this evaluates on the same held-out 5% split that ``ikelly sft``
 uses (rows are shuffled with seed 1337 and the first 5% are held out), so the
 numbers are honest for the synthetic chat set rather than memorised rows.
 Use ``--split all`` to score the full dataset.
@@ -14,7 +14,7 @@ generous max_new_tokens and are not expected to be reproduced verbatim.
 
 Usage:
     uv run python scripts/eval_chat.py
-    uv run python scripts/eval_chat.py --checkpoint checkpoints/kellylm-chat/best.pt --split all
+    uv run python scripts/eval_chat.py --checkpoint checkpoints/ikelly-chat/best.pt --split all
 """
 
 from __future__ import annotations
@@ -29,8 +29,8 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from kellylm.chat import generate_reply  # noqa: E402
-from kellylm.checkpoint import load_checkpoint  # noqa: E402
+from ikelly.chat import generate_reply  # noqa: E402
+from ikelly.checkpoint import load_checkpoint  # noqa: E402
 
 # Must match SFTConfig defaults so the split is the one SFT actually held out.
 SFT_SEED = 1337
@@ -39,7 +39,7 @@ VAL_FRACTION = 0.05
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("-c", "--checkpoint", default="checkpoints/kellylm-chat/best.pt")
+    parser.add_argument("-c", "--checkpoint", default="checkpoints/ikelly-chat/best.pt")
     parser.add_argument("--data", default="data/chat/chat.jsonl")
     parser.add_argument("--split", choices=["val", "all"], default="val")
     parser.add_argument("--device", default="auto")

@@ -1,13 +1,13 @@
-"""Command line interface for KellyLM.
+"""Command line interface for IKELLY.
 
 Usage:
-    kellylm tokenize --input data/raw/tinystories_valid.txt --out-dir data/processed
-    kellylm train --preset micro --epochs 3
-    kellylm sft --base checkpoints/kellylm-micro/best.pt --data data/chat/chat.jsonl
-    kellylm generate "Once upon a time" -c checkpoints/kellylm-micro/best.pt
-    kellylm chat
-    kellylm serve
-    kellylm info
+    ikelly tokenize --input data/raw/tinystories_valid.txt --out-dir data/processed
+    ikelly train --preset micro --epochs 3
+    ikelly sft --base checkpoints/ikelly-micro/best.pt --data data/chat/chat.jsonl
+    ikelly generate "Once upon a time" -c checkpoints/ikelly-micro/best.pt
+    ikelly chat
+    ikelly serve
+    ikelly info
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from .config import DEFAULT_PRESET, PRESETS
 def _add_checkpoint_arg(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "-c", "--checkpoint", default=None,
-        help="Path to a .pt checkpoint (default: best available, preferring checkpoints/kellylm-chat/best.pt)",
+        help="Path to a .pt checkpoint (default: best available, preferring checkpoints/ikelly-chat/best.pt)",
     )
 
 
@@ -37,8 +37,8 @@ def _resolve_checkpoint(arg: str | None) -> str:
     if not found:
         sys.exit(
             "No checkpoint found. Train a model first:\n"
-            "  kellylm tokenize --input data/raw/tinystories_valid.txt --out-dir data/processed\n"
-            "  kellylm train --preset micro --epochs 3"
+            "  ikelly tokenize --input data/raw/tinystories_valid.txt --out-dir data/processed\n"
+            "  ikelly train --preset micro --epochs 3"
         )
     return found
 
@@ -83,7 +83,7 @@ def cmd_train(args: argparse.Namespace) -> None:
 
     cfg = _cfg_from_args(TrainConfig, args)
     if args.out_dir is None:
-        cfg.out_dir = f"checkpoints/kellylm-{cfg.preset}"
+        cfg.out_dir = f"checkpoints/ikelly-{cfg.preset}"
     train(cfg)
 
 
@@ -92,7 +92,7 @@ def cmd_sft(args: argparse.Namespace) -> None:
 
     cfg = _cfg_from_args(SFTConfig, args)
     if args.out_dir is None:
-        cfg.out_dir = "checkpoints/kellylm-chat"
+        cfg.out_dir = "checkpoints/ikelly-chat"
     if args.base_checkpoint is None:
         cfg.base_checkpoint = _resolve_checkpoint(None)
     sft(cfg)
@@ -137,7 +137,7 @@ def cmd_info(args: argparse.Namespace) -> None:
     model, tokenizer, meta = load_checkpoint(checkpoint, device="cpu")
     cfg = model.config
     print(f"Checkpoint: {checkpoint}")
-    print(f"  architecture : KellyLM (Llama-style decoder-only transformer)")
+    print(f"  architecture : IKELLY (Llama-style decoder-only transformer)")
     print(f"  parameters   : {model.num_parameters():,} total ({model.num_parameters(non_embedding=True):,} non-embedding)")
     print(f"  layers       : {cfg.n_layers} | d_model {cfg.d_model} | heads {cfg.n_heads} (kv {cfg.n_kv_heads}) | d_ff {cfg.d_ff}")
     print(f"  context      : {cfg.max_seq_len} tokens | rope theta {cfg.rope_theta:g}")
@@ -151,10 +151,10 @@ def cmd_info(args: argparse.Namespace) -> None:
 # ----------------------------------------------------------------------- parser
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="kellylm", description="KellyLM — a small language model built from scratch.",
+        prog="ikelly", description="IKELLY — a small language model built from scratch.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    parser.add_argument("--version", action="version", version=f"kellylm {__version__}")
+    parser.add_argument("--version", action="version", version=f"ikelly {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     # tokenize
@@ -168,11 +168,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_tokenize)
 
     # train
-    p = sub.add_parser("train", help="Pretrain a KellyLM model from scratch")
+    p = sub.add_parser("train", help="Pretrain a IKELLY model from scratch")
     p.add_argument("--preset", choices=sorted(PRESETS), default=None, help=f"Model size preset (default {DEFAULT_PRESET})")
     p.add_argument("--data-dir", default=None)
     p.add_argument("--tokenizer-path", default=None)
-    p.add_argument("--out-dir", default=None, help="Output directory (default checkpoints/kellylm-<preset>)")
+    p.add_argument("--out-dir", default=None, help="Output directory (default checkpoints/ikelly-<preset>)")
     p.add_argument("--batch-size", type=int, default=None)
     p.add_argument("--block-size", type=int, default=None, help="Training context length")
     p.add_argument("--grad-accum-steps", type=int, default=None)
@@ -192,7 +192,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sample-tokens", type=int, default=None)
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--device", default=None, choices=["auto", "mps", "cuda", "cpu"])
-    p.add_argument("--resume", default=None, help="Resume from a checkpoint (e.g. checkpoints/kellylm-micro/last.pt)")
+    p.add_argument("--resume", default=None, help="Resume from a checkpoint (e.g. checkpoints/ikelly-micro/last.pt)")
     p.set_defaults(func=cmd_train)
 
     # sft
@@ -230,7 +230,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_generate)
 
     # chat
-    p = sub.add_parser("chat", help="Chat with a fine-tuned KellyLM in the terminal")
+    p = sub.add_parser("chat", help="Chat with a fine-tuned IKELLY in the terminal")
     _add_checkpoint_arg(p)
     p.add_argument("--system", default=None, help="System prompt (default: built-in)")
     p.add_argument("--temperature", type=float, default=0.7)

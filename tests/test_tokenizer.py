@@ -1,6 +1,6 @@
 import pytest
 
-from kellylm.tokenizer import BPETokenizer, DEFAULT_SPECIAL_TOKENS
+from ikelly.tokenizer import BPETokenizer, DEFAULT_SPECIAL_TOKENS
 
 SAMPLE = (
     "Once upon a time there was a little cat. The cat liked to play in the garden. "

@@ -3,9 +3,9 @@ import json
 import numpy as np
 import torch
 
-from kellylm.chat_template import build_prompt_ids, build_sft_example, render_chat
-from kellylm.data import TokenDataset, tokenize_corpus
-from kellylm.tokenizer import BPETokenizer
+from ikelly.chat_template import build_prompt_ids, build_sft_example, render_chat
+from ikelly.data import TokenDataset, tokenize_corpus
+from ikelly.tokenizer import BPETokenizer
 
 
 def test_token_dataset_batching(tmp_path) -> None:
@@ -61,7 +61,7 @@ def test_render_chat_and_prompt_ids() -> None:
 
 
 def test_load_chat_examples_upsamples_and_skips(tmp_path) -> None:
-    from kellylm.sft import load_chat_examples
+    from ikelly.sft import load_chat_examples
 
     tok = BPETokenizer(merges=[])
     msgs = [

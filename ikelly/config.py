@@ -1,4 +1,4 @@
-"""Model configuration and size presets for KellyLM."""
+"""Model configuration and size presets for IKELLY."""
 
 from __future__ import annotations
 

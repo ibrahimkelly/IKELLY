@@ -1,7 +1,7 @@
 import torch
 
-from kellylm.config import PRESETS, ModelConfig
-from kellylm.model import KellyLM
+from ikelly.config import PRESETS, ModelConfig
+from ikelly.model import IKELLY
 
 
 def tiny_cfg(**kw) -> ModelConfig:
@@ -27,7 +27,7 @@ def test_presets_valid_and_sized() -> None:
     sizes = {}
     for name in PRESETS:
         cfg = ModelConfig.from_preset(name)
-        model = KellyLM(cfg)
+        model = IKELLY(cfg)
         n = model.num_parameters()
         assert n > 100_000
         assert model.num_parameters(non_embedding=True) < n
@@ -36,7 +36,7 @@ def test_presets_valid_and_sized() -> None:
 
 
 def test_forward_shapes() -> None:
-    model = KellyLM(tiny_cfg()).eval()
+    model = IKELLY(tiny_cfg()).eval()
     idx = torch.randint(0, 128, (2, 10))
     logits, cache = model(idx)
     assert logits.shape == (2, 10, 128)
@@ -50,7 +50,7 @@ def test_forward_shapes() -> None:
 
 
 def test_too_long_sequence_raises() -> None:
-    model = KellyLM(tiny_cfg())
+    model = IKELLY(tiny_cfg())
     try:
         model(torch.zeros((1, 33), dtype=torch.long))
     except ValueError:
@@ -61,7 +61,7 @@ def test_too_long_sequence_raises() -> None:
 
 def test_causality() -> None:
     torch.manual_seed(0)
-    model = KellyLM(tiny_cfg()).eval()
+    model = IKELLY(tiny_cfg()).eval()
     x = torch.randint(0, 128, (1, 12))
     x2 = x.clone()
     x2[:, 6:] = torch.randint(0, 128, (1, 6))
@@ -74,7 +74,7 @@ def test_causality() -> None:
 
 def test_kv_cache_matches_full_forward() -> None:
     torch.manual_seed(1)
-    model = KellyLM(tiny_cfg(n_kv_heads=2)).eval()
+    model = IKELLY(tiny_cfg(n_kv_heads=2)).eval()
     x = torch.randint(0, 128, (2, 14))
     with torch.no_grad():
         full, _ = model(x)
@@ -98,8 +98,8 @@ def test_kv_cache_matches_full_forward() -> None:
 
 
 def test_tied_embeddings_and_init() -> None:
-    tied = KellyLM(tiny_cfg(tie_weights=True))
-    untied = KellyLM(tiny_cfg(tie_weights=False))
+    tied = IKELLY(tiny_cfg(tie_weights=True))
+    untied = IKELLY(tiny_cfg(tie_weights=False))
     assert tied.lm_head.weight is tied.tok_emb.weight
     assert untied.lm_head.weight is not untied.tok_emb.weight
     assert untied.num_parameters() - tied.num_parameters() == 128 * 32

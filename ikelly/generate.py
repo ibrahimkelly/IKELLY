@@ -1,4 +1,4 @@
-"""Autoregressive sampling for KellyLM: temperature, top-k, top-p, repetition penalty."""
+"""Autoregressive sampling for IKELLY: temperature, top-k, top-p, repetition penalty."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable
 
 import torch
 
-from .model import KellyLM
+from .model import IKELLY
 
 
 def _repetition_penalty(logits: torch.Tensor, prev_ids: list[int], penalty: float) -> torch.Tensor:
@@ -67,7 +67,7 @@ def sample_next_token(
 
 @torch.no_grad()
 def generate(
-    model: KellyLM,
+    model: IKELLY,
     idx: torch.Tensor,
     max_new_tokens: int,
     *,
@@ -146,7 +146,7 @@ def generate(
 
 @torch.no_grad()
 def generate_text(
-    model: KellyLM,
+    model: IKELLY,
     tokenizer,
     prompt: str,
     max_new_tokens: int = 128,

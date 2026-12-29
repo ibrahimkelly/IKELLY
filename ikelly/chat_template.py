@@ -2,7 +2,7 @@
 
 Format (special tokens are single token ids):
 
-    <|system|>You are KellyLM...<|endoftext|>
+    <|system|>You are IKELLY...<|endoftext|>
     <|user|>Hello!<|endoftext|>
     <|assistant|>Hi! How can I help?<|endoftext|>
     <|assistant|>            <- generation prompt
@@ -13,7 +13,7 @@ from __future__ import annotations
 from .tokenizer import BPETokenizer
 
 DEFAULT_SYSTEM_PROMPT = (
-    "You are KellyLM, a small, friendly AI assistant built from scratch. "
+    "You are IKELLY, a small, friendly AI assistant built from scratch. "
     "Answer briefly and helpfully."
 )
 
@@ -44,7 +44,7 @@ def render_chat(
     default_system: str | None = None,
     add_generation_prompt: bool = True,
 ) -> str:
-    """Render a conversation to the KellyLM chat markup string."""
+    """Render a conversation to the IKELLY chat markup string."""
     msgs = normalize_messages(messages, default_system)
     parts = []
     for m in msgs:

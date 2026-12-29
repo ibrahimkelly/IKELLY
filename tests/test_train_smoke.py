@@ -4,12 +4,12 @@ import json
 
 import torch
 
-from kellylm.chat import ChatSession
-from kellylm.checkpoint import load_checkpoint
-from kellylm.data import tokenize_corpus
-from kellylm.sft import SFTConfig, sft
-from kellylm.tokenizer import BPETokenizer
-from kellylm.train import TrainConfig, train
+from ikelly.chat import ChatSession
+from ikelly.checkpoint import load_checkpoint
+from ikelly.data import tokenize_corpus
+from ikelly.sft import SFTConfig, sft
+from ikelly.tokenizer import BPETokenizer
+from ikelly.train import TrainConfig, train
 
 CORPUS = (
     "Once upon a time there was a little cat. The cat liked to play with a ball. "
@@ -50,7 +50,7 @@ def test_end_to_end(tmp_path) -> None:
             msgs = [
                 {"role": "system", "content": "Be nice."},
                 {"role": "user", "content": f"Hello number {i}!"},
-                {"role": "assistant", "content": f"Hello! I am KellyLM ({i})."},
+                {"role": "assistant", "content": f"Hello! I am IKELLY ({i})."},
             ]
             fh.write(json.dumps({"messages": msgs, "source": "test"}) + "\n")
 

@@ -1,14 +1,14 @@
 import torch
 
-from kellylm.config import ModelConfig
-from kellylm.generate import _repetition_penalty, _top_k_filter, _top_p_filter, generate, sample_next_token
-from kellylm.model import KellyLM
+from ikelly.config import ModelConfig
+from ikelly.generate import _repetition_penalty, _top_k_filter, _top_p_filter, generate, sample_next_token
+from ikelly.model import IKELLY
 
 
-def make_model() -> KellyLM:
+def make_model() -> IKELLY:
     torch.manual_seed(0)
     cfg = ModelConfig(vocab_size=64, n_layers=2, n_heads=4, n_kv_heads=2, d_model=32, d_ff=64, max_seq_len=32)
-    return KellyLM(cfg).eval()
+    return IKELLY(cfg).eval()
 
 
 def test_top_k_filter() -> None:
