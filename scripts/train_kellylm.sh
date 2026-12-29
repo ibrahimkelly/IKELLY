@@ -30,6 +30,7 @@ echo "==> [5/5] Building chat data + supervised fine-tuning"
 uv run python scripts/make_chat_data.py
 uv run kellylm sft --base "checkpoints/kellylm-$PRESET/best.pt" --data data/chat/chat.jsonl \
   --epochs "$SFT_EPOCHS" --lr 4e-4 --batch-size 16 --block-size 384 --device "$DEVICE"
+uv run python scripts/eval_chat.py --checkpoint checkpoints/kellylm-chat/best.pt
 
 echo
 echo "Done! Try:"
