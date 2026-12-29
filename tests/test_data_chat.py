@@ -102,3 +102,55 @@ def test_build_sft_example_masks_non_assistant_tokens() -> None:
     short_ids, short_labels = build_sft_example(msgs, tok, max_len=len(ids) - 2)
     assert len(short_ids) == len(ids) - 2 == len(short_labels)
     assert short_labels == labels[: len(ids) - 2]
+
+
+def test_zero_leakage_chat_split_and_role_reinit(tmp_path) -> None:
+    import torch.nn.functional as F
+    from ikelly.config import ModelConfig
+    from ikelly.model import IKELLY
+    from ikelly.server import _sanitize_messages
+    from ikelly.sft import load_and_split_chat_examples, reinit_collapsed_special_tokens
+
+    tok = BPETokenizer(merges=[])
+    path = tmp_path / "chat.jsonl"
+    with open(path, "w") as fh:
+        for i in range(30):
+            msgs = [
+                {"role": "system", "content": "Be nice."},
+                {"role": "user", "content": f"Question {i}?"},
+                {"role": "assistant", "content": f"Answer {i}."},
+            ]
+            # Write both repeat metadata and an explicit duplicate row to verify deduplication.
+            fh.write(json.dumps({"messages": msgs, "source": "math", "repeat": 3}) + "\n")
+            fh.write(json.dumps({"messages": msgs, "source": "math", "repeat": 1}) + "\n")
+
+    train_ex, val_ex, n_unique = load_and_split_chat_examples(path, tok, max_len=128, val_fraction=0.1, seed=42)
+    assert n_unique == 30
+    assert len(val_ex) == 3
+    # Remaining 27 unique rows each have total repeat=4 -> 108 train examples, with 0 overlap!
+    assert len(train_ex) == 27 * 4
+    train_ids_set = {tuple(ids) for ids, _, _ in train_ex}
+    val_ids_set = {tuple(ids) for ids, _, _ in val_ex}
+    assert train_ids_set.isdisjoint(val_ids_set)
+
+    # Simulate collapsed pretraining role embeddings (cosine ~ 1.0) and verify un-collapsing.
+    cfg = ModelConfig(vocab_size=tok.vocab_size, n_layers=2, n_heads=2, n_kv_heads=2, d_model=32, d_ff=64, max_seq_len=64)
+    model = IKELLY(cfg)
+    role_ids = [tok.system_id, tok.user_id, tok.assistant_id]
+    with torch.no_grad():
+        collapsed_dir = torch.ones(32) * 0.4
+        for rid in role_ids:
+            model.tok_emb.weight[rid].copy_(collapsed_dir)
+    reset = reinit_collapsed_special_tokens(model, tok, seed=7)
+    assert reset == ["<|system|>", "<|user|>", "<|assistant|>"]
+    s, u, a = (model.tok_emb.weight[rid].detach() for rid in role_ids)
+    assert float(F.cosine_similarity(s, u, dim=0).item()) < 0.7
+    # Calling a second time is a no-op since they are no longer collapsed.
+    assert reinit_collapsed_special_tokens(model, tok, seed=7) == []
+
+    # Server message sanitizer preserves custom system prompt at index 0.
+    clean = _sanitize_messages([
+        {"role": "system", "content": "Custom persona."},
+        {"role": "user", "content": "Hi!"},
+    ])
+    assert clean == [{"role": "system", "content": "Custom persona."}, {"role": "user", "content": "Hi!"}]

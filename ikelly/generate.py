@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable, Iterable
 
 import torch
@@ -79,12 +80,13 @@ def generate(
     stop_ids: Iterable[int] | None = None,
     seed: int | None = None,
     callback: Callable[[int, int], None] | None = None,
+    stop_event: threading.Event | None = None,
 ) -> torch.Tensor:
     """Generate tokens after `idx` (LongTensor of shape (B, T)) using the KV cache.
 
-    Stops early once every batch row has produced a token in `stop_ids` (or eos_id).
-    The stop token itself is kept in the returned sequence; callers can trim it.
-    `callback(token_id, row)` is invoked for each newly sampled token.
+    Stops early once every batch row has produced a token in `stop_ids` (or eos_id),
+    or when `stop_event` is set. Already-finished batch rows do not consume further
+    RNG draws.
     """
     if max_new_tokens <= 0:
         return idx
@@ -92,37 +94,49 @@ def generate(
     device = idx.device
     max_seq_len = model.config.max_seq_len
 
-    if idx.size(1) > max_seq_len:
-        idx = idx[:, -max_seq_len:].contiguous()
+    full_idx = idx
+    prompt_len = idx.size(1)
+    ctx_idx = idx[:, -max_seq_len:].contiguous() if idx.size(1) > max_seq_len else idx
 
     stop: set[int] = set()
     if eos_id is not None:
         stop.add(int(eos_id))
     if stop_ids is not None:
         stop.update(int(s) for s in stop_ids)
+    pad_tok = min(stop) if stop else 0
 
     gen = torch.Generator().manual_seed(int(seed)) if seed is not None else None
-    batch = idx.size(0)
+    batch = full_idx.size(0)
     finished = torch.zeros(batch, dtype=torch.bool, device=device)
 
-    logits, cache = model(idx, use_cache=True)
+    logits, cache = model(ctx_idx, use_cache=True)
     next_logits = logits[:, -1, :]
+    ctx_len = ctx_idx.size(1)
+    slide_keep = max(1, max_seq_len - max(1, max_seq_len // 4))
 
     for step in range(max_new_tokens):
+        if stop_event is not None and stop_event.is_set():
+            break
+
         next_ids: list[int] = []
         for b in range(batch):
+            if bool(finished[b]):
+                next_ids.append(pad_tok)
+                continue
             row = next_logits[b].float()
             if repetition_penalty != 1.0:
-                row = _repetition_penalty(row, idx[b].tolist(), repetition_penalty)
+                recent = full_idx[b, prompt_len:].tolist()
+                row = _repetition_penalty(row, recent, repetition_penalty)
             tok = sample_next_token(
                 row, temperature=temperature, top_k=top_k, top_p=top_p, generator=gen
             )
             next_ids.append(tok)
-            if callback is not None and not bool(finished[b]):
+            if callback is not None:
                 callback(tok, b)
 
         next_tensor = torch.tensor(next_ids, dtype=torch.long, device=device).unsqueeze(1)
-        idx = torch.cat((idx, next_tensor), dim=1)
+        full_idx = torch.cat((full_idx, next_tensor), dim=1)
+        ctx_len += 1
 
         if stop:
             stop_mask = torch.tensor([t in stop for t in next_ids], dtype=torch.bool, device=device)
@@ -131,17 +145,20 @@ def generate(
                 break
         if step == max_new_tokens - 1:
             break
+        if stop_event is not None and stop_event.is_set():
+            break
 
-        if idx.size(1) >= max_seq_len:
-            # Context window is full: drop the oldest tokens and rebuild the cache.
-            idx = idx[:, -(max_seq_len - 1) :].contiguous()
-            logits, cache = model(idx, use_cache=True)
+        if ctx_len >= max_seq_len:
+            # Context window is full: drop a 1/4 chunk of oldest tokens so we don't rebuild every step.
+            ctx_idx = full_idx[:, -slide_keep:].contiguous()
+            logits, cache = model(ctx_idx, use_cache=True)
             next_logits = logits[:, -1, :]
+            ctx_len = ctx_idx.size(1)
         else:
             logits, cache = model(next_tensor, past_kv=cache, use_cache=True)
             next_logits = logits[:, -1, :]
 
-    return idx
+    return full_idx
 
 
 @torch.no_grad()

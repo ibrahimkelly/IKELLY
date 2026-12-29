@@ -67,9 +67,26 @@ def test_context_limit_rolls_over() -> None:
     model = make_model()  # max_seq_len = 32
     idx = torch.randint(0, 64, (1, 30))
     out = generate(model, idx, 10, temperature=0.0)
-    # Should not crash when generation exceeds the context window.
-    assert out.shape[0] == 1
-    assert out.shape[1] >= 30
+    # Should not crash when generation exceeds the context window, and preserves all generated tokens.
+    assert out.shape == (1, 40)
+
+
+def test_stop_event_cancels_generation() -> None:
+    import threading
+
+    model = make_model()
+    idx = torch.tensor([[1, 2, 3]])
+    ev = threading.Event()
+    seen: list[int] = []
+
+    def _cb(tok: int, _row: int) -> None:
+        seen.append(tok)
+        if len(seen) == 2:
+            ev.set()
+
+    out = generate(model, idx, 20, temperature=0.0, callback=_cb, stop_event=ev)
+    assert len(seen) == 2
+    assert out.shape == (1, 5)
 
 
 def test_batch_generation() -> None:

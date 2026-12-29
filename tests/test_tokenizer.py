@@ -34,9 +34,24 @@ def test_roundtrip_ascii(tokenizer: BPETokenizer) -> None:
 
 
 def test_roundtrip_unicode(tokenizer: BPETokenizer) -> None:
-    for text in ["héllo wörld", "日本語のテスト", "emoji 🐱🐶 time", "tabs\tand\nnewlines\r\n", ""]:
+    for text in [
+        "héllo wörld", "日本語のテスト", "emoji 🐱🐶 time",
+        "tabs\tand\nnewlines\r\n", "foo_bar_123 __init__", "¡Hola! DON'T don't", "",
+    ]:
         ids = tokenizer.encode(text)
         assert tokenizer.decode(ids) == text
+
+
+def test_single_digit_and_contraction_pretokenization() -> None:
+    tok = BPETokenizer(merges=[])
+    pieces = tok._pat.findall("What is 12 + 34? DON'T ¡Hola! foo_bar")
+    assert "".join(pieces) == "What is 12 + 34? DON'T ¡Hola! foo_bar"
+    # Digits are isolated individually so multi-digit numbers decompose cleanly.
+    assert " 1" in pieces and "2" in pieces and " 3" in pieces and "4" in pieces
+    # Case-insensitive contractions stay grouped.
+    assert "'T" in pieces
+    # Accented/Unicode words stay intact.
+    assert "Hola" in pieces
 
 
 def test_special_tokens(tokenizer: BPETokenizer) -> None:

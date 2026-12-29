@@ -63,7 +63,8 @@ PRESETS: dict[str, dict[str, Any]] = {
     "nano": dict(vocab_size=4096, n_layers=4, n_heads=4, n_kv_heads=2, d_model=128, d_ff=384, max_seq_len=256),
     "micro": dict(vocab_size=4096, n_layers=6, n_heads=4, n_kv_heads=4, d_model=256, d_ff=704, max_seq_len=512),
     "small": dict(vocab_size=4096, n_layers=8, n_heads=6, n_kv_heads=2, d_model=384, d_ff=1024, max_seq_len=512),
+    "base": dict(vocab_size=4096, n_layers=12, n_heads=6, n_kv_heads=2, d_model=384, d_ff=1280, max_seq_len=512),
     "medium": dict(vocab_size=4096, n_layers=12, n_heads=8, n_kv_heads=4, d_model=512, d_ff=1408, max_seq_len=1024),
 }
 
-DEFAULT_PRESET = "micro"
+DEFAULT_PRESET = "base"

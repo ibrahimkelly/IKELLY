@@ -30,15 +30,15 @@ def _add_checkpoint_arg(p: argparse.ArgumentParser) -> None:
     )
 
 
-def _resolve_checkpoint(arg: str | None) -> str:
+def _resolve_checkpoint(arg: str | None, *, prefer_chat: bool = True) -> str:
     if arg:
         return arg
-    found = find_default_checkpoint("checkpoints")
+    found = find_default_checkpoint("checkpoints", prefer_chat=prefer_chat)
     if not found:
         sys.exit(
             "No checkpoint found. Train a model first:\n"
-            "  ikelly tokenize --input data/raw/tinystories_valid.txt --out-dir data/processed\n"
-            "  ikelly train --preset micro --epochs 3"
+            "  ikelly tokenize --input data/raw/tinystories_train.txt --out-dir data/processed\n"
+            "  ikelly train --preset base --epochs 1.2"
         )
     return found
 
@@ -94,7 +94,7 @@ def cmd_sft(args: argparse.Namespace) -> None:
     if args.out_dir is None:
         cfg.out_dir = "checkpoints/ikelly-chat"
     if args.base_checkpoint is None:
-        cfg.base_checkpoint = _resolve_checkpoint(None)
+        cfg.base_checkpoint = _resolve_checkpoint(None, prefer_chat=False)
     sft(cfg)
 
 
@@ -102,7 +102,7 @@ def cmd_generate(args: argparse.Namespace) -> None:
     from .checkpoint import load_checkpoint
     from .generate import generate_text
 
-    checkpoint = _resolve_checkpoint(args.checkpoint)
+    checkpoint = _resolve_checkpoint(args.checkpoint, prefer_chat=False)
     model, tokenizer, meta = load_checkpoint(checkpoint, device=args.device)
     out = generate_text(
         model, tokenizer, args.prompt, max_new_tokens=args.max_new_tokens,
@@ -192,7 +192,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sample-tokens", type=int, default=None)
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--device", default=None, choices=["auto", "mps", "cuda", "cpu"])
-    p.add_argument("--resume", default=None, help="Resume from a checkpoint (e.g. checkpoints/ikelly-micro/last.pt)")
+    p.add_argument("--dtype", default=None, choices=["auto", "bfloat16", "float16", "float32"])
+    p.add_argument("--resume", default=None, help="Resume from a checkpoint (e.g. checkpoints/ikelly-base/last.pt)")
     p.set_defaults(func=cmd_train)
 
     # sft
@@ -214,6 +215,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sample-tokens", type=int, default=None)
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--device", default=None, choices=["auto", "mps", "cuda", "cpu"])
+    p.add_argument("--dtype", default=None, choices=["auto", "bfloat16", "float16", "float32"])
     p.set_defaults(func=cmd_sft)
 
     # generate

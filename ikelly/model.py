@@ -47,6 +47,46 @@ def apply_rope(
     return torch.cat((x1 * cos - x2 * sin, x1 * sin + x2 * cos), dim=-1)
 
 
+_NATIVE_GQA_OK: dict[str, bool] = {}
+
+
+def _sdpa_with_gqa(
+    q: torch.Tensor,
+    k: torch.Tensor,
+    v: torch.Tensor,
+    *,
+    n_rep: int,
+    attn_mask: torch.Tensor | None = None,
+    is_causal: bool = False,
+    dropout_p: float = 0.0,
+) -> torch.Tensor:
+    """Scaled dot-product attention using native PyTorch GQA when supported by the backend."""
+    if n_rep <= 1:
+        return F.scaled_dot_product_attention(
+            q, k, v, attn_mask=attn_mask, is_causal=is_causal, dropout_p=dropout_p
+        )
+    dev_key = q.device.type
+    use_native = _NATIVE_GQA_OK.get(dev_key)
+    if use_native is None:
+        try:
+            out = F.scaled_dot_product_attention(
+                q, k, v, attn_mask=attn_mask, is_causal=is_causal, dropout_p=dropout_p, enable_gqa=True
+            )
+            _NATIVE_GQA_OK[dev_key] = True
+            return out
+        except (RuntimeError, TypeError, NotImplementedError):
+            _NATIVE_GQA_OK[dev_key] = False
+    elif use_native:
+        return F.scaled_dot_product_attention(
+            q, k, v, attn_mask=attn_mask, is_causal=is_causal, dropout_p=dropout_p, enable_gqa=True
+        )
+    k_att = k.repeat_interleave(n_rep, dim=1)
+    v_att = v.repeat_interleave(n_rep, dim=1)
+    return F.scaled_dot_product_attention(
+        q, k_att, v_att, attn_mask=attn_mask, is_causal=is_causal, dropout_p=dropout_p
+    )
+
+
 class Attention(nn.Module):
     """Multi-head causal self-attention with grouped-query attention (GQA) and KV cache."""
 
@@ -88,22 +128,15 @@ class Attention(nn.Module):
 
         present = (k, v) if use_cache else None
 
-        # Expand KV heads to match the number of query heads (GQA).
-        if self.n_rep > 1:
-            k_att = k.repeat_interleave(self.n_rep, dim=1)
-            v_att = v.repeat_interleave(self.n_rep, dim=1)
-        else:
-            k_att, v_att = k, v
-
         dropout_p = self.dropout_p if self.training else 0.0
         if past_kv is not None and T > 1:
             # Chunked forward with a cache: query row j may attend up to past_len + j.
             total = past_len + T
             mask = torch.ones(T, total, dtype=torch.bool, device=x.device).tril(diagonal=past_len)
-            y = F.scaled_dot_product_attention(q, k_att, v_att, attn_mask=mask, dropout_p=dropout_p)
+            y = _sdpa_with_gqa(q, k, v, n_rep=self.n_rep, attn_mask=mask, dropout_p=dropout_p)
         else:
             causal = past_kv is None and T > 1
-            y = F.scaled_dot_product_attention(q, k_att, v_att, is_causal=causal, dropout_p=dropout_p)
+            y = _sdpa_with_gqa(q, k, v, n_rep=self.n_rep, is_causal=causal, dropout_p=dropout_p)
 
         y = y.transpose(1, 2).contiguous().view(B, T, self.n_heads * self.head_dim)
         return self.o_proj(y), present
@@ -170,17 +203,18 @@ class IKELLY(nn.Module):
         self.register_buffer("cos_cache", cos, persistent=False)
         self.register_buffer("sin_cache", sin, persistent=False)
 
-        self.apply(self._init_weights)
         # Scale residual output projections so deep residual streams start small.
         resid_std = 0.02 / math.sqrt(2 * cfg.n_layers)
         for block in self.blocks:
-            nn.init.normal_(block.attn.o_proj.weight, mean=0.0, std=resid_std)
-            nn.init.normal_(block.mlp.down_proj.weight, mean=0.0, std=resid_std)
+            block.attn.o_proj._resid_std = resid_std  # type: ignore[attr-defined]
+            block.mlp.down_proj._resid_std = resid_std  # type: ignore[attr-defined]
+        self.apply(self._init_weights)
 
     @staticmethod
     def _init_weights(module: nn.Module) -> None:
         if isinstance(module, (nn.Linear, nn.Embedding)):
-            nn.init.normal_(module.weight, mean=0.0, std=0.02)
+            std = float(getattr(module, "_resid_std", 0.02))
+            nn.init.normal_(module.weight, mean=0.0, std=std)
             if isinstance(module, nn.Linear) and module.bias is not None:
                 nn.init.zeros_(module.bias)
 

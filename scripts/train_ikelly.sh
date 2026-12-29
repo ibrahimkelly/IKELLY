@@ -1,35 +1,41 @@
 #!/usr/bin/env bash
-# Full IKELLY pipeline: download data -> train tokenizer -> tokenize -> pretrain -> chat data -> SFT
+# Full IKELLY pipeline: download data -> train tokenizer -> tokenize -> pretrain -> chat data -> SFT -> eval
 #
 # Usage:
-#   ./scripts/train_ikelly.sh                 # micro preset, 7 epochs (default, ~20 min on an M1 Pro)
-#   PRESET=small EPOCHS=4 ./scripts/train_ikelly.sh
+#   ./scripts/train_ikelly.sh                        # 24M base preset, 120 MB train slice, 1.2 epochs
+#   PRESET=micro MAX_MB=25 EPOCHS=3 ./scripts/train_ikelly.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-PRESET="${PRESET:-micro}"
-EPOCHS="${EPOCHS:-7}"
+PRESET="${PRESET:-base}"
+MAX_MB="${MAX_MB:-120}"
+EPOCHS="${EPOCHS:-1.2}"
 DEVICE="${DEVICE:-auto}"
-SFT_EPOCHS="${SFT_EPOCHS:-4}"
+DTYPE="${DTYPE:-auto}"
+SFT_EPOCHS="${SFT_EPOCHS:-5}"
 
 echo "==> [1/5] Installing dependencies"
 uv sync
 
-echo "==> [2/5] Downloading TinyStories validation split"
-uv run python scripts/download_data.py
+echo "==> [2/5] Downloading TinyStories train slice (${MAX_MB} MB)"
+uv run python scripts/download_data.py --split train --max-mb "$MAX_MB"
 
 echo "==> [3/5] Training BPE tokenizer + tokenizing corpus"
-uv run ikelly tokenize --input data/raw/tinystories_valid.txt --out-dir data/processed \
-  --vocab-size 4096 --max-chars 0
+uv run ikelly tokenize --input data/raw/tinystories_train.txt --out-dir data/processed \
+  --vocab-size 4096 --max-chars 25000000
 
-echo "==> [4/5] Pretraining IKELLY ($PRESET, $EPOCHS epochs)"
-uv run ikelly train --preset "$PRESET" --epochs "$EPOCHS" --lr 1.5e-3 --warmup-ratio 0.03 \
-  --eval-interval 100 --save-interval 250 --device "$DEVICE"
+echo "==> [4/5] Pretraining IKELLY ($PRESET, $EPOCHS epochs, full context)"
+mkdir -p "checkpoints/ikelly-$PRESET"
+uv run ikelly train --preset "$PRESET" --epochs "$EPOCHS" --lr 1e-3 --warmup-ratio 0.04 \
+  --eval-interval 100 --save-interval 250 --device "$DEVICE" --dtype "$DTYPE" \
+  | tee "checkpoints/ikelly-$PRESET/train.log"
 
-echo "==> [5/5] Building chat data + supervised fine-tuning"
+echo "==> [5/5] Building zero-leakage chat data + supervised fine-tuning"
 uv run python scripts/make_chat_data.py
+mkdir -p checkpoints/ikelly-chat
 uv run ikelly sft --base "checkpoints/ikelly-$PRESET/best.pt" --data data/chat/chat.jsonl \
-  --epochs "$SFT_EPOCHS" --lr 4e-4 --batch-size 16 --block-size 384 --device "$DEVICE"
+  --epochs "$SFT_EPOCHS" --lr 4e-4 --batch-size 16 --block-size 512 --device "$DEVICE" --dtype "$DTYPE" \
+  | tee checkpoints/ikelly-chat/sft.log
 uv run python scripts/eval_chat.py --checkpoint checkpoints/ikelly-chat/best.pt
 
 echo

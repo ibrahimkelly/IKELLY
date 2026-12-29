@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from pathlib import Path
+import threading
 
 import torch
 
@@ -35,6 +36,7 @@ def generate_reply(
     default_system: str | None = DEFAULT_SYSTEM_PROMPT,
     seed: int | None = None,
     on_token: Callable[[int], None] | None = None,
+    stop_event: threading.Event | None = None,
 ) -> str:
     """Generate the next assistant reply for a conversation (list of role/content dicts)."""
     stops = chat_stop_ids(tokenizer)
@@ -51,7 +53,8 @@ def generate_reply(
     out = generate(
         model, idx, max_new_tokens,
         temperature=temperature, top_k=top_k, top_p=top_p,
-        repetition_penalty=repetition_penalty, stop_ids=stops, seed=seed, callback=_cb,
+        repetition_penalty=repetition_penalty, stop_ids=stops, seed=seed,
+        callback=_cb, stop_event=stop_event,
     )[0].tolist()
     gen = out[len(prompt_ids):]
     kept: list[int] = []

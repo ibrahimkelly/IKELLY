@@ -58,11 +58,15 @@ class ChatEngine:
             "default_system_prompt": DEFAULT_SYSTEM_PROMPT,
         }
 
-    def _generate(self, messages, *, temperature, top_p, max_new_tokens, repetition_penalty, on_token=None) -> str:
+    def _generate(
+        self, messages, *, temperature, top_p, max_new_tokens, repetition_penalty,
+        on_token=None, stop_event=None,
+    ) -> str:
         return generate_reply(
             self.model, self.tokenizer, messages,
             temperature=temperature, top_p=top_p, max_new_tokens=max_new_tokens,
-            repetition_penalty=repetition_penalty, default_system=DEFAULT_SYSTEM_PROMPT, on_token=on_token,
+            repetition_penalty=repetition_penalty, default_system=DEFAULT_SYSTEM_PROMPT,
+            on_token=on_token, stop_event=stop_event,
         )
 
     def reply(self, messages, **kwargs) -> str:
@@ -70,14 +74,21 @@ class ChatEngine:
             return self._generate(messages, **kwargs)
 
     def stream_reply(self, messages, **kwargs):
-        """Yield text deltas as they are generated. The model lock is held by the worker thread."""
+        """Yield text deltas as they are generated. Cancels generation if consumer closes."""
         tokens: queue.Queue = queue.Queue()
         errors: list[str] = []
+        cancel = threading.Event()
 
         def worker() -> None:
             try:
                 with self.lock:
-                    self._generate(messages, on_token=lambda tok: tokens.put(tok), **kwargs)
+                    if not cancel.is_set():
+                        self._generate(
+                            messages,
+                            on_token=lambda tok: tokens.put(tok),
+                            stop_event=cancel,
+                            **kwargs,
+                        )
             except Exception as exc:  # surface errors to the HTTP handler
                 errors.append(str(exc))
             finally:
@@ -87,43 +98,53 @@ class ChatEngine:
 
         collected: list[int] = []
         sent = ""
-        while True:
-            tok = tokens.get()
-            if tok is _SENTINEL:
-                break
-            if tok in self.stop_ids:
-                continue
-            collected.append(tok)
-            text = self.tokenizer.decode(collected)
-            # Incomplete multi-byte UTF-8 sequences decode to U+FFFD; wait for the rest.
-            if text.endswith("\ufffd"):
-                continue
-            if len(text) > len(sent):
-                delta = text[len(sent) :]
-                sent = text
-                yield delta
-        if errors:
-            raise RuntimeError(errors[0])
-        # Flush anything held back (if the reply ended on an incomplete character).
-        if len(sent) < len(self.tokenizer.decode(collected)):
-            yield self.tokenizer.decode(collected)[len(sent) :]
+        try:
+            while True:
+                tok = tokens.get()
+                if tok is _SENTINEL:
+                    break
+                if tok in self.stop_ids:
+                    continue
+                collected.append(tok)
+                text = self.tokenizer.decode(collected)
+                # Incomplete multi-byte UTF-8 sequences decode to U+FFFD; wait for the rest.
+                if text.endswith("\ufffd"):
+                    continue
+                if len(text) > len(sent):
+                    delta = text[len(sent) :]
+                    sent = text
+                    yield delta
+            if errors:
+                raise RuntimeError(errors[0])
+            # Flush anything held back (if the reply ended on an incomplete character).
+            if len(sent) < len(self.tokenizer.decode(collected)):
+                yield self.tokenizer.decode(collected)[len(sent) :]
+        finally:
+            cancel.set()
 
 
 def _sanitize_messages(raw) -> list[dict] | None:
     if not isinstance(raw, list) or not raw:
         return None
     out: list[dict] = []
-    for m in raw[-20:]:
+    seen_system = False
+    for m in raw[-21:]:
         if not isinstance(m, dict):
             continue
         role = m.get("role")
         content = m.get("content")
-        if role not in ("user", "assistant") or not isinstance(content, str):
+        if role not in ("system", "user", "assistant") or not isinstance(content, str):
             continue
         content = content.strip()
         if not content:
             continue
-        out.append({"role": role, "content": content[:6000]})
+        if role == "system":
+            if seen_system:
+                continue
+            seen_system = True
+            out.insert(0, {"role": "system", "content": content[:2000]})
+        else:
+            out.append({"role": role, "content": content[:6000]})
     if not out or out[-1]["role"] != "user":
         return None
     return out

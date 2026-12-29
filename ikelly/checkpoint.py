@@ -6,6 +6,7 @@ training metadata, so a single `.pt` file is all you need to run a model.
 
 from __future__ import annotations
 
+import contextlib
 import glob
 import os
 from pathlib import Path
@@ -27,6 +28,32 @@ def resolve_device(device: str = "auto") -> str:
     if torch.cuda.is_available():
         return "cuda"
     return "cpu"
+
+
+def resolve_amp_dtype(device: str | torch.device, dtype: str = "auto") -> torch.dtype:
+    """Resolve mixed-precision autocast dtype for `device`."""
+    dev_type = torch.device(device).type
+    if dtype == "float32":
+        return torch.float32
+    if dtype == "bfloat16":
+        return torch.bfloat16
+    if dtype == "float16":
+        return torch.float16
+    if dtype != "auto":
+        raise ValueError(f"Unknown dtype {dtype!r}; choose auto, bfloat16, float16, or float32")
+    if dev_type == "mps":
+        return torch.bfloat16
+    if dev_type == "cuda":
+        return torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+    return torch.float32
+
+
+def autocast_context(device: str | torch.device, amp_dtype: torch.dtype):
+    """Return a `torch.autocast` context manager when mixed precision is active."""
+    dev_type = torch.device(device).type
+    if amp_dtype == torch.float32 or dev_type not in ("cuda", "mps", "cpu"):
+        return contextlib.nullcontext()
+    return torch.autocast(device_type=dev_type, dtype=amp_dtype)
 
 
 def model_device(model: torch.nn.Module) -> torch.device:
@@ -87,13 +114,23 @@ def load_checkpoint(
     return model, tokenizer, meta
 
 
-def find_default_checkpoint(root: str | Path = "checkpoints") -> str | None:
-    """Prefer the chat model, then any trained model's best checkpoint."""
+def find_default_checkpoint(
+    root: str | Path = "checkpoints", *, prefer_chat: bool = True
+) -> str | None:
+    """Locate the default checkpoint (`prefer_chat=False` prefers base pretrained models)."""
     root = Path(root)
-    preferred = root / "ikelly-chat" / "best.pt"
-    if preferred.exists():
-        return str(preferred)
-    candidates = sorted(glob.glob(str(root / "ikelly-*" / "best.pt")))
+    chat_ckpt = root / "ikelly-chat" / "best.pt"
+    base_ckpt = root / "ikelly-base" / "best.pt"
+    if prefer_chat and chat_ckpt.exists():
+        return str(chat_ckpt)
+    if base_ckpt.exists():
+        return str(base_ckpt)
+    candidates = sorted(
+        p for p in glob.glob(str(root / "ikelly-*" / "best.pt"))
+        if Path(p) != chat_ckpt
+    )
     if candidates:
         return candidates[-1]
+    if chat_ckpt.exists():
+        return str(chat_ckpt)
     return None

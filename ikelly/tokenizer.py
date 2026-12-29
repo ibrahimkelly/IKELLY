@@ -20,9 +20,12 @@ from pathlib import Path
 
 DEFAULT_SPECIAL_TOKENS = ["<|endoftext|>", "<|system|>", "<|user|>", "<|assistant|>"]
 
-# GPT-2 style pre-tokenization: split text into word-like chunks so merges
-# generally stay inside words.
-PRETOKENIZE_PATTERN = r"""'(?:[sdmt]|ll|ve|re)| ?[A-Za-z]+| ?[0-9]+| ?[^\sA-Za-z0-9]+|\s+(?!\S)|\s+"""
+# Unicode-aware pre-tokenization: case-insensitive contractions, full Unicode
+# letter runs, single-digit splitting (for consistent arithmetic tokens),
+# punctuation/symbol runs (including '_'), and whitespace.
+PRETOKENIZE_PATTERN = (
+    r"""'(?:[sdmtSDMT]|[lL]{2}|[vV][eE]|[rR][eE])| ?[^\W\d_]+| ?\d| ?(?:[^\s\w]|_)+|\s+(?!\S)|\s+"""
+)
 
 
 def _merge_pair(ids: tuple[int, ...] | list[int], pair: tuple[int, int], new_id: int) -> tuple[int, ...]:

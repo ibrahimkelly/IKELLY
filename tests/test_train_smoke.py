@@ -30,7 +30,7 @@ def test_end_to_end(tmp_path) -> None:
     result = train(
         TrainConfig(
             preset="nano", data_dir=str(tmp_path / "processed"), tokenizer_path=str(tok_path),
-            out_dir=str(train_dir), batch_size=2, block_size=16, max_steps=3,
+            out_dir=str(train_dir), batch_size=2, block_size=16, grad_accum_steps=2, max_steps=3,
             eval_interval=2, eval_batches=1, save_interval=10, log_interval=1,
             sample_tokens=0, seed=0, device="cpu",
         )

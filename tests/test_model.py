@@ -32,7 +32,19 @@ def test_presets_valid_and_sized() -> None:
         assert n > 100_000
         assert model.num_parameters(non_embedding=True) < n
         sizes[name] = n
-    assert sizes["nano"] < sizes["micro"] < sizes["small"] < sizes["medium"]
+    assert sizes["nano"] < sizes["micro"] < sizes["small"] < sizes["base"] < sizes["medium"]
+    assert sizes["base"] == 23_995_776
+
+
+def test_find_default_checkpoint_routing(tmp_path) -> None:
+    from ikelly.checkpoint import find_default_checkpoint
+
+    (tmp_path / "ikelly-base").mkdir()
+    (tmp_path / "ikelly-chat").mkdir()
+    (tmp_path / "ikelly-base" / "best.pt").write_bytes(b"base")
+    (tmp_path / "ikelly-chat" / "best.pt").write_bytes(b"chat")
+    assert find_default_checkpoint(tmp_path, prefer_chat=True).endswith("ikelly-chat/best.pt")
+    assert find_default_checkpoint(tmp_path, prefer_chat=False).endswith("ikelly-base/best.pt")
 
 
 def test_forward_shapes() -> None:
